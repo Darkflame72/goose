@@ -1199,6 +1199,7 @@ export type CustomProviderCreateRequest_unstable = {
     basePath?: string | null;
     preservesThinking?: boolean | null;
     toolshim: boolean;
+    auth?: CustomProviderAuthDto | null;
 };
 
 export type CustomProviderCreateResponse_unstable = {
@@ -1224,6 +1225,14 @@ export type CustomProviderReadResponse_unstable = {
     status: ProviderConfigStatusDto;
 };
 
+export type CustomProviderAuthDto = {
+    command: string;
+    args?: Array<string>;
+    refreshInterval?: number | null;
+    timeoutSeconds?: number | null;
+    cwd?: string | null;
+};
+
 export type CustomProviderConfigDto = {
     providerId: string;
     engine: string;
@@ -1241,6 +1250,7 @@ export type CustomProviderConfigDto = {
     apiKeyEnv?: string | null;
     apiKeySet: boolean;
     preservesThinking: boolean;
+    auth?: CustomProviderAuthDto | null;
 };
 
 /**
@@ -1262,6 +1272,7 @@ export type CustomProviderUpdateRequest_unstable = {
     basePath?: string | null;
     preservesThinking?: boolean | null;
     toolshim: boolean;
+    auth?: CustomProviderAuthDto | null;
 };
 
 export type CustomProviderUpdateResponse_unstable = {

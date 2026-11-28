@@ -334,7 +334,25 @@ fn normalize_custom_provider_upsert(
         let api_key = api_key.trim().to_string();
         (!api_key.is_empty()).then_some(api_key)
     });
-    if require_api_key && provider.requires_auth && provider.api_key.is_none() {
+    if let Some(Some(auth)) = &mut provider.auth {
+        auth.command = auth.command.trim().to_string();
+        if auth.command.is_empty() {
+            return Err(
+                agent_client_protocol::Error::invalid_params().data("auth.command cannot be empty")
+            );
+        }
+    }
+    let has_command_auth = provider.auth.as_ref().and_then(Option::as_ref).is_some();
+    if has_command_auth && !provider.requires_auth {
+        return Err(agent_client_protocol::Error::invalid_params()
+            .data("requiresAuth must be enabled when auth.command is set"));
+    }
+    if has_command_auth && provider.api_key.is_some() {
+        return Err(agent_client_protocol::Error::invalid_params()
+            .data("cannot set both apiKey and auth.command"));
+    }
+    if require_api_key && provider.requires_auth && provider.api_key.is_none() && !has_command_auth
+    {
         return Err(agent_client_protocol::Error::invalid_params().data("apiKey cannot be empty"));
     }
     provider.models = provider
@@ -455,7 +473,24 @@ fn custom_provider_config_to_dto(
         toolshim: config.toolshim,
         api_key_env,
         api_key_set,
+        auth: config.auth.as_ref().map(|auth| CustomProviderAuthDto {
+            command: auth.command.clone(),
+            args: auth.args.clone(),
+            refresh_interval: Some(auth.refresh_interval),
+            timeout_seconds: auth.timeout_seconds,
+            cwd: auth.cwd.clone(),
+        }),
         preserves_thinking: config.preserves_thinking,
+    }
+}
+
+fn custom_provider_auth_from_dto(auth: CustomProviderAuthDto) -> declarative_providers::AuthConfig {
+    declarative_providers::AuthConfig {
+        command: auth.command,
+        args: auth.args,
+        refresh_interval: auth.refresh_interval.unwrap_or(3600),
+        timeout_seconds: auth.timeout_seconds,
+        cwd: auth.cwd,
     }
 }
 
@@ -669,7 +704,11 @@ impl AcpConnection {
                 base_path: provider.base_path,
                 toolshim,
                 preserves_thinking: provider.preserves_thinking,
-                auth: None,
+                auth: if provider.requires_auth {
+                    provider.auth.flatten().map(custom_provider_auth_from_dto)
+                } else {
+                    None
+                },
             },
         )
         .internal_err_ctx("Failed to create custom provider")?;
@@ -715,7 +754,12 @@ impl AcpConnection {
         }
 
         let provider = normalize_custom_provider_upsert(req.provider, false)?;
-        if provider.requires_auth && provider.api_key.is_none() && loaded.config.auth.is_none() {
+        let auth = match provider.auth.clone() {
+            Some(auth) => auth.map(custom_provider_auth_from_dto),
+            None => loaded.config.auth.clone(),
+        }
+        .filter(|_| provider.requires_auth);
+        if provider.requires_auth && provider.api_key.is_none() && auth.is_none() {
             let api_key_env = if loaded.config.api_key_env.is_empty() {
                 declarative_providers::generate_api_key_name(&req.provider_id)
             } else {
@@ -732,7 +776,7 @@ impl AcpConnection {
                 engine: provider.engine,
                 display_name: provider.display_name,
                 api_url: provider.api_url,
-                api_key: if loaded.config.auth.is_some() {
+                api_key: if auth.is_some() {
                     None
                 } else {
                     provider.api_key
@@ -749,15 +793,7 @@ impl AcpConnection {
                 base_path: provider.base_path,
                 toolshim: req.toolshim,
                 preserves_thinking: provider.preserves_thinking,
-                // The desktop/ACP form doesn't yet support editing command-based
-                // auth, so carry the existing setting forward unchanged rather
-                // than silently clearing it — but only while auth stays enabled;
-                // disabling auth must actually stop the credential command.
-                auth: if provider.requires_auth {
-                    loaded.config.auth.clone()
-                } else {
-                    None
-                },
+                auth,
             },
         )
         .internal_err_ctx("Failed to update custom provider")?;

@@ -82,6 +82,15 @@ function updateRequestToCreate(
     engine: request.engine,
     displayName: request.display_name,
     apiUrl: request.api_url,
+    auth: request.auth
+      ? {
+          command: request.auth.command,
+          args: request.auth.args,
+          refreshInterval: request.auth.refresh_interval ?? null,
+          timeoutSeconds: request.auth.timeout_seconds ?? null,
+          cwd: request.auth.cwd ?? null,
+        }
+      : null,
     apiKey: request.api_key || null,
     models: request.models,
     supportsStreaming: request.supports_streaming ?? null,

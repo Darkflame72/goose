@@ -70,6 +70,43 @@ const i18n = defineMessages({
     id: 'customProviderForm.requiresApiKey',
     defaultMessage: 'This provider requires an API key',
   },
+  apiKeyAuthOption: {
+    id: 'customProviderForm.apiKeyAuthOption',
+    defaultMessage: 'Enter an API key',
+  },
+  commandAuthOption: {
+    id: 'customProviderForm.commandAuthOption',
+    defaultMessage: 'Run a command to get an API key',
+  },
+  authCommand: {
+    id: 'customProviderForm.authCommand',
+    defaultMessage: 'API key command',
+  },
+  authCommandPlaceholder: {
+    id: 'customProviderForm.authCommandPlaceholder',
+    defaultMessage: 'e.g., /usr/local/bin/get-api-key',
+  },
+  authCommandHint: {
+    id: 'customProviderForm.authCommandHint',
+    defaultMessage:
+      'Goose runs this executable directly and uses its trimmed stdout as the key. Enter arguments separately, one per line. Use a shell explicitly if needed, such as /bin/sh with -c.',
+  },
+  authArgs: {
+    id: 'customProviderForm.authArgs',
+    defaultMessage: 'Arguments (one per line)',
+  },
+  authArgsPlaceholder: {
+    id: 'customProviderForm.authArgsPlaceholder',
+    defaultMessage: '-c\necho "$MY_API_KEY"',
+  },
+  authRefreshInterval: {
+    id: 'customProviderForm.authRefreshInterval',
+    defaultMessage: 'Refresh interval (seconds)',
+  },
+  authRefreshHint: {
+    id: 'customProviderForm.authRefreshHint',
+    defaultMessage: 'Set to 0 to refresh only after an authentication failure.',
+  },
   apiKey: {
     id: 'customProviderForm.apiKey',
     defaultMessage: 'API Key',
@@ -143,6 +180,14 @@ const i18n = defineMessages({
     id: 'customProviderForm.apiKeyRequired',
     defaultMessage: 'API key is required',
   },
+  authCommandRequired: {
+    id: 'customProviderForm.authCommandRequired',
+    defaultMessage: 'API key command is required',
+  },
+  authRefreshIntervalInvalid: {
+    id: 'customProviderForm.authRefreshIntervalInvalid',
+    defaultMessage: 'Enter a whole number greater than or equal to 0',
+  },
   modelsRequired: {
     id: 'customProviderForm.modelsRequired',
     defaultMessage: 'At least one model is required',
@@ -179,6 +224,8 @@ const i18n = defineMessages({
   },
 });
 
+type AuthMode = 'api_key' | 'command';
+
 type ProviderEngine = 'openai_compatible' | 'anthropic_compatible' | 'ollama_compatible';
 
 const ENGINE_ALIASES: Record<string, ProviderEngine> = {
@@ -211,6 +258,8 @@ export default function CustomProviderForm({
   isEditable,
 }: CustomProviderFormProps) {
   const intl = useIntl();
+  const hasStoredApiKey =
+    initialData?.requires_auth && !initialData.auth && initialData.api_key_set !== false;
   const engineOptions: { value: ProviderEngine; label: string }[] = [
     { value: 'openai_compatible', label: intl.formatMessage(i18n.openaiCompatible) },
     { value: 'anthropic_compatible', label: intl.formatMessage(i18n.anthropicCompatible) },
@@ -221,6 +270,10 @@ export default function CustomProviderForm({
   const [apiUrl, setApiUrl] = useState('');
   const [basePath, setBasePath] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [authMode, setAuthMode] = useState<AuthMode>('api_key');
+  const [authCommand, setAuthCommand] = useState('');
+  const [authArgs, setAuthArgs] = useState('');
+  const [authRefreshInterval, setAuthRefreshInterval] = useState('3600');
   const [models, setModels] = useState('');
   const [requiresAuth, setRequiresAuth] = useState(false);
   const [supportsStreaming, setSupportsStreaming] = useState(true);
@@ -241,6 +294,10 @@ export default function CustomProviderForm({
   const clearSensitiveState = () => {
     contextVersionRef.current += 1;
     setApiKey('');
+    setAuthMode('api_key');
+    setAuthCommand('');
+    setAuthArgs('');
+    setAuthRefreshInterval('3600');
     setHeaders([]);
     setNewHeaderKey('');
     setNewHeaderValue('');
@@ -260,6 +317,10 @@ export default function CustomProviderForm({
       setSupportsStreaming(initialData.supports_streaming ?? true);
       setToolshim(initialData.toolshim);
       setRequiresAuth(initialData.requires_auth);
+      setAuthMode(initialData.auth ? 'command' : 'api_key');
+      setAuthCommand(initialData.auth?.command ?? '');
+      setAuthArgs(initialData.auth?.args.join('\n') ?? '');
+      setAuthRefreshInterval(String(initialData.auth?.refresh_interval ?? 3600));
 
       if (initialData.headers) {
         const headerList = Object.entries(initialData.headers).map(([key, value]) => ({
@@ -280,7 +341,20 @@ export default function CustomProviderForm({
     setRequiresAuth(checked);
     if (!checked) {
       setApiKey('');
+      setAuthMode('api_key');
+      setAuthCommand('');
+      setAuthArgs('');
+      setAuthRefreshInterval('3600');
     }
+  };
+
+  const handleAuthModeChange = (mode: AuthMode) => {
+    if (mode === authMode) return;
+    setAuthMode(mode);
+    setApiKey('');
+    setAuthCommand('');
+    setAuthArgs('');
+    setAuthRefreshInterval('3600');
   };
 
   const handleAddHeader = () => {
@@ -358,9 +432,22 @@ export default function CustomProviderForm({
     const errors: Record<string, string> = {};
     if (!displayName) errors.displayName = intl.formatMessage(i18n.displayNameRequired);
     if (!apiUrl) errors.apiUrl = intl.formatMessage(i18n.apiUrlRequired);
-    const existingHadAuth = initialData && initialData.requires_auth;
-    if (requiresAuth && !apiKey && !existingHadAuth)
+    if (requiresAuth && authMode === 'api_key' && !apiKey && !hasStoredApiKey) {
       errors.apiKey = intl.formatMessage(i18n.apiKeyRequired);
+    }
+    if (requiresAuth && authMode === 'command' && !authCommand.trim()) {
+      errors.authCommand = intl.formatMessage(i18n.authCommandRequired);
+    }
+    const refreshInterval = Number(authRefreshInterval);
+    if (
+      requiresAuth &&
+      authMode === 'command' &&
+      (authRefreshInterval.trim() === '' ||
+        !Number.isInteger(refreshInterval) ||
+        refreshInterval < 0)
+    ) {
+      errors.authRefreshInterval = intl.formatMessage(i18n.authRefreshIntervalInvalid);
+    }
     if (!models) errors.models = intl.formatMessage(i18n.modelsRequired);
 
     if (Object.keys(errors).length > 0) {
@@ -401,6 +488,17 @@ export default function CustomProviderForm({
         display_name: displayName,
         api_url: apiUrl,
         api_key: apiKey,
+        api_key_set: initialData?.api_key_set,
+        auth:
+          requiresAuth && authMode === 'command'
+            ? {
+                command: authCommand.trim(),
+                args: authArgs.split(/\r?\n/).filter((arg) => arg.length > 0),
+                refresh_interval: refreshInterval,
+                timeout_seconds: initialData?.auth?.timeout_seconds ?? undefined,
+                cwd: initialData?.auth?.cwd ?? undefined,
+              }
+            : null,
         models: modelList,
         supports_streaming: supportsStreaming,
         toolshim,
@@ -541,32 +639,138 @@ export default function CustomProviderForm({
         </div>
 
         {requiresAuth && (
-          <div className="mt-3">
-            <label
-              htmlFor="api-key"
-              className="flex items-center text-sm font-medium text-text-primary mb-2"
-            >
-              {intl.formatMessage(i18n.apiKey)}
-              {!initialData && <span className="text-red-500 ml-1">*</span>}
-            </label>
-            <Input
-              id="api-key"
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={
-                initialData
-                  ? intl.formatMessage(i18n.apiKeyPlaceholderExisting)
-                  : intl.formatMessage(i18n.apiKeyPlaceholderNew)
-              }
-              aria-invalid={!!validationErrors.apiKey}
-              aria-describedby={validationErrors.apiKey ? 'api-key-error' : undefined}
-              className={validationErrors.apiKey ? 'border-red-500' : ''}
-            />
-            {validationErrors.apiKey && (
-              <p id="api-key-error" className="text-red-500 text-sm mt-1">
-                {validationErrors.apiKey}
-              </p>
+          <div className="mt-3 space-y-3">
+            <div className="flex flex-col gap-2">
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="radio"
+                  name="custom-provider-auth-mode"
+                  value="api_key"
+                  checked={authMode === 'api_key'}
+                  onChange={() => handleAuthModeChange('api_key')}
+                />
+                {intl.formatMessage(i18n.apiKeyAuthOption)}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="radio"
+                  name="custom-provider-auth-mode"
+                  value="command"
+                  checked={authMode === 'command'}
+                  onChange={() => handleAuthModeChange('command')}
+                />
+                {intl.formatMessage(i18n.commandAuthOption)}
+              </label>
+            </div>
+
+            {authMode === 'api_key' ? (
+              <div>
+                <label
+                  htmlFor="api-key"
+                  className="flex items-center text-sm font-medium text-text-primary mb-2"
+                >
+                  {intl.formatMessage(i18n.apiKey)}
+                  {!(initialData?.requires_auth && initialData.api_key_set !== false) && (
+                    <span className="text-red-500 ml-1">*</span>
+                  )}
+                </label>
+                <Input
+                  id="api-key"
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={
+                    hasStoredApiKey
+                      ? intl.formatMessage(i18n.apiKeyPlaceholderExisting)
+                      : intl.formatMessage(i18n.apiKeyPlaceholderNew)
+                  }
+                  aria-invalid={!!validationErrors.apiKey}
+                  aria-describedby={validationErrors.apiKey ? 'api-key-error' : undefined}
+                  className={validationErrors.apiKey ? 'border-red-500' : ''}
+                />
+                {validationErrors.apiKey && (
+                  <p id="api-key-error" className="text-red-500 text-sm mt-1">
+                    {validationErrors.apiKey}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="auth-command"
+                    className="block text-sm font-medium text-text-primary mb-2"
+                  >
+                    {intl.formatMessage(i18n.authCommand)}
+                    <span className="text-red-500 ml-1">*</span>
+                  </label>
+                  <Input
+                    id="auth-command"
+                    value={authCommand}
+                    onChange={(e) => setAuthCommand(e.target.value)}
+                    placeholder={intl.formatMessage(i18n.authCommandPlaceholder)}
+                    aria-invalid={!!validationErrors.authCommand}
+                    aria-describedby={
+                      validationErrors.authCommand ? 'auth-command-error' : 'auth-command-hint'
+                    }
+                    className={validationErrors.authCommand ? 'border-red-500' : ''}
+                  />
+                  <p id="auth-command-hint" className="text-xs text-textSubtle mt-1">
+                    {intl.formatMessage(i18n.authCommandHint)}
+                  </p>
+                  {validationErrors.authCommand && (
+                    <p id="auth-command-error" className="text-red-500 text-sm mt-1">
+                      {validationErrors.authCommand}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label
+                    htmlFor="auth-args"
+                    className="block text-sm font-medium text-text-primary mb-2"
+                  >
+                    {intl.formatMessage(i18n.authArgs)}
+                  </label>
+                  <textarea
+                    id="auth-args"
+                    value={authArgs}
+                    onChange={(e) => setAuthArgs(e.target.value)}
+                    placeholder={intl.formatMessage(i18n.authArgsPlaceholder)}
+                    rows={3}
+                    className="w-full rounded-md border border-border-primary bg-background-primary px-3 py-2 text-sm font-mono text-text-primary focus:outline-none focus:ring-2 focus:ring-border-secondary"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="auth-refresh-interval"
+                    className="block text-sm font-medium text-text-primary mb-2"
+                  >
+                    {intl.formatMessage(i18n.authRefreshInterval)}
+                  </label>
+                  <Input
+                    id="auth-refresh-interval"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={authRefreshInterval}
+                    onChange={(e) => setAuthRefreshInterval(e.target.value)}
+                    aria-invalid={!!validationErrors.authRefreshInterval}
+                    aria-describedby={
+                      validationErrors.authRefreshInterval
+                        ? 'auth-refresh-interval-error'
+                        : 'auth-refresh-interval-hint'
+                    }
+                  />
+                  <p id="auth-refresh-interval-hint" className="text-xs text-textSubtle mt-1">
+                    {intl.formatMessage(i18n.authRefreshHint)}
+                  </p>
+                  {validationErrors.authRefreshInterval && (
+                    <p id="auth-refresh-interval-error" className="text-red-500 text-sm mt-1">
+                      {validationErrors.authRefreshInterval}
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         )}

@@ -701,6 +701,9 @@
   "customProviderForm.apiKey": {
     "defaultMessage": "API Key"
   },
+  "customProviderForm.apiKeyAuthOption": {
+    "defaultMessage": "Enter an API key"
+  },
   "customProviderForm.apiKeyPlaceholderExisting": {
     "defaultMessage": "Leave blank to keep existing key"
   },
@@ -719,8 +722,35 @@
   "customProviderForm.apiUrlRequired": {
     "defaultMessage": "API URL is required"
   },
+  "customProviderForm.authArgs": {
+    "defaultMessage": "Arguments (one per line)"
+  },
+  "customProviderForm.authArgsPlaceholder": {
+    "defaultMessage": "-c\necho \"$MY_API_KEY\""
+  },
+  "customProviderForm.authCommand": {
+    "defaultMessage": "API key command"
+  },
+  "customProviderForm.authCommandHint": {
+    "defaultMessage": "Goose runs this executable directly and uses its trimmed stdout as the key. Enter arguments separately, one per line. Use a shell explicitly if needed, such as /bin/sh with -c."
+  },
+  "customProviderForm.authCommandPlaceholder": {
+    "defaultMessage": "e.g., /usr/local/bin/get-api-key"
+  },
+  "customProviderForm.authCommandRequired": {
+    "defaultMessage": "API key command is required"
+  },
   "customProviderForm.authHint": {
     "defaultMessage": "Local LLMs like Ollama typically don't require an API key."
+  },
+  "customProviderForm.authRefreshHint": {
+    "defaultMessage": "Set to 0 to refresh only after an authentication failure."
+  },
+  "customProviderForm.authRefreshInterval": {
+    "defaultMessage": "Refresh interval (seconds)"
+  },
+  "customProviderForm.authRefreshIntervalInvalid": {
+    "defaultMessage": "Enter a whole number greater than or equal to 0"
   },
   "customProviderForm.authentication": {
     "defaultMessage": "Authentication"
@@ -733,6 +763,9 @@
   },
   "customProviderForm.cannotDeleteActive": {
     "defaultMessage": "You cannot delete this provider while it's currently in use. Please switch to a different model first."
+  },
+  "customProviderForm.commandAuthOption": {
+    "defaultMessage": "Run a command to get an API key"
   },
   "customProviderForm.confirmDelete": {
     "defaultMessage": "Confirm Delete"

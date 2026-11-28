@@ -56,6 +56,8 @@ export type ProviderDetails = {
 export type UpdateCustomProviderRequest = {
   api_key: string;
   api_url: string;
+  auth?: CustomProviderAuthConfig | null;
+  api_key_set?: boolean;
   base_path?: string | null;
   catalog_provider_id?: string | null;
   display_name: string;
@@ -66,4 +68,12 @@ export type UpdateCustomProviderRequest = {
   requires_auth: boolean;
   supports_streaming?: boolean | null;
   toolshim: boolean;
+};
+
+export type CustomProviderAuthConfig = {
+  command: string;
+  args: string[];
+  refresh_interval?: number | null;
+  timeout_seconds?: number | null;
+  cwd?: string | null;
 };

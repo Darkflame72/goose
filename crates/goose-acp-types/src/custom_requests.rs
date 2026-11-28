@@ -1334,7 +1334,31 @@ pub struct CustomProviderConfigDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_key_env: Option<String>,
     pub api_key_set: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<CustomProviderAuthDto>,
     pub preserves_thinking: bool,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomProviderAuthDto {
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_interval: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_seconds: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+}
+
+fn deserialize_present_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
@@ -1358,6 +1382,9 @@ pub struct CustomProviderUpsertDto {
     pub base_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preserves_thinking: Option<bool>,
+    /// Missing preserves command auth for older clients; null selects static API-key auth.
+    #[serde(default, deserialize_with = "deserialize_present_option")]
+    pub auth: Option<Option<CustomProviderAuthDto>>,
 }
 
 /// Create a custom provider backed by goose's declarative provider store.

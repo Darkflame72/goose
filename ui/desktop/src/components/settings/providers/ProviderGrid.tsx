@@ -284,6 +284,16 @@ function ProviderCards({
     engine: editingProvider.config.engine,
     display_name: editingProvider.config.displayName,
     api_url: editingProvider.config.apiUrl,
+    auth: editingProvider.config.auth
+      ? {
+          command: editingProvider.config.auth.command,
+          args: editingProvider.config.auth.args ?? [],
+          refresh_interval: editingProvider.config.auth.refreshInterval,
+          timeout_seconds: editingProvider.config.auth.timeoutSeconds,
+          cwd: editingProvider.config.auth.cwd,
+        }
+      : null,
+    api_key_set: editingProvider.config.apiKeySet,
     base_path: editingProvider.config.basePath ?? undefined,
     api_key: '',
     models: editingProvider.config.models ?? [],

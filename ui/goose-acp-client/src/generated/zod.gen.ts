@@ -819,24 +819,6 @@ export const zProviderCatalogTemplateResponse_unstable = z.object({
     template: zProviderTemplateDto
 });
 
-/**
- * Create a custom provider backed by goose's declarative provider store.
- */
-export const zCustomProviderCreateRequest_unstable = z.object({
-    engine: z.string(),
-    displayName: z.string(),
-    apiUrl: z.string(),
-    apiKey: z.string().nullish(),
-    models: z.array(z.string()).optional().default([]),
-    supportsStreaming: z.boolean().nullish(),
-    headers: z.record(z.string(), z.string()).optional().default({}),
-    requiresAuth: z.boolean(),
-    catalogProviderId: z.string().nullish(),
-    basePath: z.string().nullish(),
-    preservesThinking: z.boolean().nullish(),
-    toolshim: z.boolean()
-});
-
 export const zProviderConfigStatusDto = z.object({
     providerId: z.string(),
     isConfigured: z.boolean()
@@ -854,6 +836,33 @@ export const zCustomProviderReadRequest_unstable = z.object({
     providerId: z.string()
 });
 
+export const zCustomProviderAuthDto = z.object({
+    command: z.string(),
+    args: z.array(z.string()).optional().default([]),
+    refreshInterval: z.coerce.bigint().min(BigInt('0'), { error: 'Invalid value: Expected uint64 to be >= 0' }).max(BigInt('18446744073709551615'), { error: 'Invalid value: Expected uint64 to be <= 18446744073709551615' }).nullish(),
+    timeoutSeconds: z.coerce.bigint().min(BigInt('0'), { error: 'Invalid value: Expected uint64 to be >= 0' }).max(BigInt('18446744073709551615'), { error: 'Invalid value: Expected uint64 to be <= 18446744073709551615' }).nullish(),
+    cwd: z.string().nullish()
+});
+
+/**
+ * Create a custom provider backed by goose's declarative provider store.
+ */
+export const zCustomProviderCreateRequest_unstable = z.object({
+    engine: z.string(),
+    displayName: z.string(),
+    apiUrl: z.string(),
+    apiKey: z.string().nullish(),
+    models: z.array(z.string()).optional().default([]),
+    supportsStreaming: z.boolean().nullish(),
+    headers: z.record(z.string(), z.string()).optional().default({}),
+    requiresAuth: z.boolean(),
+    catalogProviderId: z.string().nullish(),
+    basePath: z.string().nullish(),
+    preservesThinking: z.boolean().nullish(),
+    toolshim: z.boolean(),
+    auth: zCustomProviderAuthDto.nullish()
+});
+
 export const zCustomProviderConfigDto = z.object({
     providerId: z.string(),
     engine: z.string(),
@@ -868,7 +877,8 @@ export const zCustomProviderConfigDto = z.object({
     toolshim: z.boolean(),
     apiKeyEnv: z.string().nullish(),
     apiKeySet: z.boolean(),
-    preservesThinking: z.boolean()
+    preservesThinking: z.boolean(),
+    auth: zCustomProviderAuthDto.nullish()
 });
 
 export const zCustomProviderReadResponse_unstable = z.object({
@@ -893,7 +903,8 @@ export const zCustomProviderUpdateRequest_unstable = z.object({
     catalogProviderId: z.string().nullish(),
     basePath: z.string().nullish(),
     preservesThinking: z.boolean().nullish(),
-    toolshim: z.boolean()
+    toolshim: z.boolean(),
+    auth: zCustomProviderAuthDto.nullish()
 });
 
 export const zCustomProviderUpdateResponse_unstable = z.object({

@@ -2588,6 +2588,16 @@
         },
         "toolshim": {
           "type": "boolean"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CustomProviderAuthDto"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2668,6 +2678,44 @@
       "x-side": "agent",
       "x-method": "_goose/unstable/providers/custom/read"
     },
+    "CustomProviderAuthDto": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "refreshInterval": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64"
+        },
+        "timeoutSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64"
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
     "CustomProviderConfigDto": {
       "type": "object",
       "properties": {
@@ -2732,6 +2780,16 @@
         },
         "preservesThinking": {
           "type": "boolean"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CustomProviderAuthDto"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2809,6 +2867,16 @@
         },
         "toolshim": {
           "type": "boolean"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CustomProviderAuthDto"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
